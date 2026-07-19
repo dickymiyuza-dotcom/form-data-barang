@@ -40,9 +40,17 @@
     padding:20px;
     margin-bottom:20px;
   }
+  .card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+    flex-wrap:wrap;
+    gap:10px;
+  }
   .card h2{
     font-size:1rem;
-    margin:0 0 16px 0;
+    margin:0;
     color:var(--accent-dark);
     text-transform:uppercase;
     letter-spacing:.6px;
@@ -109,6 +117,33 @@
   .top-actions{ display:flex; justify-content:flex-end; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
   footer{ text-align:center; color:var(--muted); font-size:.75rem; margin-top:8px; }
 
+  /* Pagination / slider master */
+  .pager{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    margin-top:14px;
+  }
+  .pager button{
+    background:#fff;
+    border:1px solid var(--line);
+    color:var(--accent-dark);
+    padding:7px 14px;
+    font-size:.85rem;
+  }
+  .pager button:hover:not(:disabled){ background:#efece7; }
+  .pager button:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+  }
+  .pager span{
+    font-size:.82rem;
+    color:var(--muted);
+    min-width:110px;
+    text-align:center;
+  }
+
   /* Modal */
   .modal-overlay{
     display:none;
@@ -150,6 +185,8 @@
     .actions{ flex-direction:column; }
     button{ width:100%; }
     .top-actions button{ width:auto; }
+    .card-head{ flex-direction:column; align-items:flex-start; }
+    .card-head button{ width:auto; }
   }
 </style>
 </head>
@@ -163,7 +200,10 @@
 
   <!-- MASTER HARGA -->
   <div class="card master-card">
-    <h2>Daftar Harga Barang</h2>
+    <div class="card-head">
+      <h2>Daftar Harga Barang</h2>
+      <button type="button" class="btn-primary btn-small" id="btnAddMaster">+ Tambah Barang</button>
+    </div>
     <div class="table-scroll">
       <table>
         <thead>
@@ -177,6 +217,11 @@
         </thead>
         <tbody id="tbodyMaster"></tbody>
       </table>
+    </div>
+    <div class="pager">
+      <button type="button" id="btnPrevPage">&larr; Sebelumnya</button>
+      <span id="pageInfo">Halaman 1 dari 1</span>
+      <button type="button" id="btnNextPage">Berikutnya &rarr;</button>
     </div>
   </div>
 
@@ -201,6 +246,15 @@
             <option value="Ekor">Ekor</option>
           </select>
         </div>
+      </div>
+
+      <div class="field full">
+        <label for="kualitasBarang">Kualitas Barang</label>
+        <select id="kualitasBarang" required>
+          <option value="" disabled selected>Pilih kualitas</option>
+          <option value="Premium">Premium</option>
+          <option value="Standar">Standar</option>
+        </select>
       </div>
 
       <div class="field range">
@@ -237,6 +291,7 @@
             <th>Jenis Barang</th>
             <th>Harga</th>
             <th>Satuan</th>
+            <th>Kualitas</th>
             <th>Periode Waktu</th>
             <th></th>
           </tr>
@@ -250,10 +305,10 @@
   <footer>Data disimpan otomatis di browser ini (localStorage).</footer>
 </div>
 
-<!-- MODAL EDIT MASTER -->
+<!-- MODAL TAMBAH/EDIT MASTER -->
 <div class="modal-overlay" id="modalEdit">
   <div class="modal-box">
-    <h3>Edit Barang</h3>
+    <h3 id="modalTitle">Edit Barang</h3>
     <div class="field">
       <label for="editJenis">Jenis Barang</label>
       <input type="text" id="editJenis">
@@ -279,6 +334,7 @@
 <script>
   const MASTER_KEY = "masterBarangList";
   const DATA_KEY = "dataBarangList";
+  const PAGE_SIZE = 10;
 
   const defaultMaster = [
     { jenis:"Au 0.7", harga:38500, satuan:"Kg" },
@@ -331,11 +387,25 @@
   const selectJenis = document.getElementById("jenisBarang");
   const inputHarga = document.getElementById("hargaBarang");
   const selectSatuan = document.getElementById("satuanBarang");
+  const selectKualitas = document.getElementById("kualitasBarang");
+  const pageInfo = document.getElementById("pageInfo");
+  const btnPrevPage = document.getElementById("btnPrevPage");
+  const btnNextPage = document.getElementById("btnNextPage");
+
+  let currentPage = 1;
 
   function renderMaster(){
     const master = getMaster();
+    const totalPages = Math.max(1, Math.ceil(master.length / PAGE_SIZE));
+    if(currentPage > totalPages) currentPage = totalPages;
+    if(currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = master.slice(startIdx, startIdx + PAGE_SIZE);
+
     tbodyMaster.innerHTML = "";
-    master.forEach((item, idx) => {
+    pageItems.forEach((item, i) => {
+      const idx = startIdx + i;
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td>${idx + 1}</td>
@@ -346,6 +416,10 @@
       `;
       tbodyMaster.appendChild(tr);
     });
+
+    pageInfo.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+    btnPrevPage.disabled = currentPage <= 1;
+    btnNextPage.disabled = currentPage >= totalPages;
 
     // refresh dropdown jenis barang di form transaksi, pertahankan pilihan jika masih ada
     const currentVal = selectJenis.value;
@@ -361,6 +435,15 @@
     }
   }
 
+  btnPrevPage.addEventListener("click", function(){
+    currentPage--;
+    renderMaster();
+  });
+  btnNextPage.addEventListener("click", function(){
+    currentPage++;
+    renderMaster();
+  });
+
   selectJenis.addEventListener("change", function(){
     const master = getMaster();
     const item = master[this.value];
@@ -370,12 +453,13 @@
     }
   });
 
-  // ---- MODAL EDIT MASTER ----
+  // ---- MODAL TAMBAH/EDIT MASTER ----
   const modal = document.getElementById("modalEdit");
+  const modalTitle = document.getElementById("modalTitle");
   const editJenis = document.getElementById("editJenis");
   const editHarga = document.getElementById("editHarga");
   const editSatuan = document.getElementById("editSatuan");
-  let editingIdx = null;
+  let editingIdx = null; // null = mode tambah baru
 
   tbodyMaster.addEventListener("click", function(e){
     if(e.target.dataset.action === "edit"){
@@ -383,6 +467,7 @@
       const master = getMaster();
       const item = master[idx];
       editingIdx = idx;
+      modalTitle.textContent = "Edit Barang";
       editJenis.value = item.jenis;
       editHarga.value = item.harga;
       editSatuan.value = item.satuan;
@@ -390,13 +475,23 @@
     }
   });
 
-  document.getElementById("btnCancelEdit").addEventListener("click", function(){
-    modal.classList.remove("open");
+  document.getElementById("btnAddMaster").addEventListener("click", function(){
     editingIdx = null;
+    modalTitle.textContent = "Tambah Barang";
+    editJenis.value = "";
+    editHarga.value = "";
+    editSatuan.value = "Kg";
+    modal.classList.add("open");
+    editJenis.focus();
   });
 
+  document.getElementById("btnCancelEdit").addEventListener("click", closeModal);
+  function closeModal(){
+    modal.classList.remove("open");
+    editingIdx = null;
+  }
+
   document.getElementById("btnSaveEdit").addEventListener("click", function(){
-    if(editingIdx === null) return;
     const jenis = editJenis.value.trim();
     const harga = editHarga.value;
     const satuan = editSatuan.value;
@@ -407,18 +502,19 @@
     }
 
     const master = getMaster();
-    master[editingIdx] = { jenis, harga: Number(harga), satuan };
+    if(editingIdx === null){
+      master.push({ jenis, harga: Number(harga), satuan });
+      currentPage = Math.ceil(master.length / PAGE_SIZE); // pindah ke halaman terakhir biar barang baru terlihat
+    }else{
+      master[editingIdx] = { jenis, harga: Number(harga), satuan };
+    }
     saveMaster(master);
     renderMaster();
-    modal.classList.remove("open");
-    editingIdx = null;
+    closeModal();
   });
 
   modal.addEventListener("click", function(e){
-    if(e.target === modal){
-      modal.classList.remove("open");
-      editingIdx = null;
-    }
+    if(e.target === modal) closeModal();
   });
 
   // ---- FORM TRANSAKSI ----
@@ -440,6 +536,7 @@
           <td>${escapeHtml(item.jenis)}</td>
           <td>${formatRupiah(item.harga)}</td>
           <td>${escapeHtml(item.satuan)}</td>
+          <td>${escapeHtml(item.kualitas)}</td>
           <td>${formatTanggal(item.mulai)} &ndash; ${formatTanggal(item.selesai)}</td>
           <td><button class="row-del" data-idx="${idx}">Hapus</button></td>
         `;
@@ -455,10 +552,11 @@
       ? selectJenis.options[selectJenis.selectedIndex].text : "";
     const harga = inputHarga.value;
     const satuan = selectSatuan.value;
+    const kualitas = selectKualitas.value;
     const mulai = document.getElementById("waktuMulai").value;
     const selesai = document.getElementById("waktuSelesai").value;
 
-    if(!selectJenis.value || !harga || !satuan || !mulai || !selesai){
+    if(!selectJenis.value || !harga || !satuan || !kualitas || !mulai || !selesai){
       alert("Mohon lengkapi semua isian form.");
       return;
     }
@@ -468,7 +566,7 @@
     }
 
     const data = getData();
-    data.push({ jenis, harga, satuan, mulai, selesai });
+    data.push({ jenis, harga, satuan, kualitas, mulai, selesai });
     saveData(data);
     renderData();
     form.reset();
@@ -509,13 +607,13 @@
     doc.text("Dicetak: " + new Date().toLocaleDateString("id-ID"), 14, 22);
 
     const rows = data.map((item, idx) => [
-      idx + 1, item.jenis, formatRupiah(item.harga), item.satuan,
+      idx + 1, item.jenis, formatRupiah(item.harga), item.satuan, item.kualitas,
       formatTanggal(item.mulai) + " - " + formatTanggal(item.selesai)
     ]);
 
     doc.autoTable({
       startY: 28,
-      head: [["No", "Jenis Barang", "Harga", "Satuan", "Periode Waktu"]],
+      head: [["No", "Jenis Barang", "Harga", "Satuan", "Kualitas", "Periode Waktu"]],
       body: rows,
       styles: { fontSize: 9 },
       headStyles: { fillColor: [138, 90, 58] }
