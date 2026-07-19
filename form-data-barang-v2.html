@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form Data Barang</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --ink:#1f2937;
+    --paper:#f7f5f2;
+    --card:#ffffff;
+    --line:#e2ddd5;
+    --accent:#8a5a3a;
+    --accent-dark:#6e4529;
+    --danger:#b3452f;
+    --muted:#7a746a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:"Segoe UI", Roboto, Arial, sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    padding:24px;
+  }
+  .wrap{
+    max-width:960px;
+    margin:0 auto;
+  }
+  header{ margin-bottom:24px; }
+  header h1{ font-size:1.5rem; margin:0 0 4px 0; letter-spacing:.2px; }
+  header p{ margin:0; color:var(--muted); font-size:.9rem; }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:20px;
+  }
+  .card h2{
+    font-size:1rem;
+    margin:0 0 16px 0;
+    color:var(--accent-dark);
+    text-transform:uppercase;
+    letter-spacing:.6px;
+  }
+
+  form{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field.full{ grid-column:1 / -1; }
+  .field.range{
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+  }
+  label{ font-size:.82rem; font-weight:600; color:var(--ink); }
+  input[type=text], input[type=number], input[type=date], select{
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-size:.95rem;
+    background:#fff;
+    color:var(--ink);
+  }
+  input:focus, select:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  input[readonly]{ background:#f3f1ee; color:var(--muted); }
+
+  .harga-group{ display:grid; grid-template-columns:1.4fr 1fr; gap:10px; }
+
+  .actions{ grid-column:1 / -1; display:flex; gap:10px; margin-top:6px; }
+  button{
+    cursor:pointer;
+    border:none;
+    border-radius:6px;
+    padding:11px 18px;
+    font-size:.9rem;
+    font-weight:600;
+  }
+  .btn-primary{ background:var(--accent); color:#fff; }
+  .btn-primary:hover{ background:var(--accent-dark); }
+  .btn-secondary{ background:#fff; border:1px solid var(--line); color:var(--ink); }
+  .btn-secondary:hover{ background:#efece7; }
+  .btn-danger-outline{ background:#fff; border:1px solid var(--danger); color:var(--danger); }
+  .btn-danger-outline:hover{ background:#fbecea; }
+  .btn-small{ padding:6px 12px; font-size:.8rem; }
+
+  table{ width:100%; border-collapse:collapse; font-size:.88rem; }
+  thead th{
+    text-align:left;
+    font-size:.75rem;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+    color:var(--muted);
+    border-bottom:2px solid var(--line);
+    padding:8px 6px;
+  }
+  tbody td{ padding:10px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tbody tr:hover{ background:#faf8f5; }
+  .empty{ text-align:center; color:var(--muted); padding:24px 0; font-size:.9rem; }
+  .row-del{
+    background:none; border:none; color:var(--danger);
+    font-size:.8rem; text-decoration:underline; padding:0; font-weight:600;
+  }
+  .table-scroll{ overflow-x:auto; }
+  .top-actions{ display:flex; justify-content:flex-end; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  footer{ text-align:center; color:var(--muted); font-size:.75rem; margin-top:8px; }
+
+  /* Modal */
+  .modal-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(31,41,55,.45);
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    z-index:50;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal-box{
+    background:#fff;
+    border-radius:10px;
+    padding:22px;
+    width:100%;
+    max-width:380px;
+  }
+  .modal-box h3{
+    margin:0 0 16px 0;
+    font-size:1rem;
+    color:var(--accent-dark);
+  }
+  .modal-box .field{ margin-bottom:14px; }
+  .modal-actions{ display:flex; gap:10px; margin-top:6px; }
+  .modal-actions button{ flex:1; }
+
+  @media print{
+    body{ padding:0; background:#fff; }
+    .card.form-card, .card.master-card, .top-actions, header p{ display:none; }
+    .card{ border:none; padding:0; }
+  }
+
+  @media (max-width:640px){
+    form{ grid-template-columns:1fr; }
+    .field.range{ grid-template-columns:1fr; }
+    .harga-group{ grid-template-columns:1fr; }
+    .actions{ flex-direction:column; }
+    button{ width:100%; }
+    .top-actions button{ width:auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Form Data Barang</h1>
+    <p>Kelola daftar harga barang, lalu catat transaksi berdasarkan daftar tersebut.</p>
+  </header>
+
+  <!-- MASTER HARGA -->
+  <div class="card master-card">
+    <h2>Daftar Harga Barang</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Jenis Barang</th>
+            <th>Harga</th>
+            <th>Satuan</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMaster"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FORM TRANSAKSI -->
+  <div class="card form-card">
+    <h2>Input Data Transaksi</h2>
+    <form id="formBarang">
+      <div class="field full">
+        <label for="jenisBarang">Jenis Barang</label>
+        <select id="jenisBarang" required>
+          <option value="" disabled selected>Pilih jenis barang</option>
+        </select>
+      </div>
+
+      <div class="field full">
+        <label>Harga Barang</label>
+        <div class="harga-group">
+          <input type="number" id="hargaBarang" placeholder="Terisi otomatis" min="0" step="1" required>
+          <select id="satuanBarang" required>
+            <option value="" disabled selected>Satuan</option>
+            <option value="Kg">Kg</option>
+            <option value="Ekor">Ekor</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field range">
+        <div class="field">
+          <label for="waktuMulai">Dari Tanggal</label>
+          <input type="date" id="waktuMulai" required>
+        </div>
+        <div class="field">
+          <label for="waktuSelesai">Sampai Tanggal</label>
+          <input type="date" id="waktuSelesai" required>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn-primary">Tambah Data</button>
+        <button type="reset" class="btn-secondary">Bersihkan Form</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- PREVIEW TRANSAKSI -->
+  <div class="card">
+    <h2>Preview Data</h2>
+    <div class="top-actions">
+      <button type="button" class="btn-danger-outline" id="btnHapusSemua">Hapus Semua</button>
+      <button type="button" class="btn-secondary" id="btnPrint">Cetak</button>
+      <button type="button" class="btn-primary" id="btnPdf">Export PDF</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Jenis Barang</th>
+            <th>Harga</th>
+            <th>Satuan</th>
+            <th>Periode Waktu</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyData"></tbody>
+      </table>
+      <div class="empty" id="emptyState">Belum ada data. Silakan isi form di atas.</div>
+    </div>
+  </div>
+
+  <footer>Data disimpan otomatis di browser ini (localStorage).</footer>
+</div>
+
+<!-- MODAL EDIT MASTER -->
+<div class="modal-overlay" id="modalEdit">
+  <div class="modal-box">
+    <h3>Edit Barang</h3>
+    <div class="field">
+      <label for="editJenis">Jenis Barang</label>
+      <input type="text" id="editJenis">
+    </div>
+    <div class="field">
+      <label for="editHarga">Harga</label>
+      <input type="number" id="editHarga" min="0" step="1">
+    </div>
+    <div class="field">
+      <label for="editSatuan">Satuan</label>
+      <select id="editSatuan">
+        <option value="Kg">Kg</option>
+        <option value="Ekor">Ekor</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="btnCancelEdit">Batal</button>
+      <button type="button" class="btn-primary" id="btnSaveEdit">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MASTER_KEY = "masterBarangList";
+  const DATA_KEY = "dataBarangList";
+
+  const defaultMaster = [
+    { jenis:"Au 0.7", harga:38500, satuan:"Kg" },
+    { jenis:"Au 0.8", harga:36500, satuan:"Kg" },
+    { jenis:"Au 0.9", harga:35500, satuan:"Kg" },
+    { jenis:"Au 1.0", harga:35000, satuan:"Kg" },
+    { jenis:"Au 1.1", harga:34500, satuan:"Kg" },
+    { jenis:"Au 1.2", harga:34000, satuan:"Kg" },
+    { jenis:"Au 1.3", harga:31500, satuan:"Kg" },
+    { jenis:"Bld", harga:43000, satuan:"Kg" },
+    { jenis:"Blp", harga:42000, satuan:"Kg" },
+    { jenis:"Lemak bersih", harga:19500, satuan:"Kg" },
+    { jenis:"Mdm", harga:16000, satuan:"Kg" },
+    { jenis:"Tld", harga:11000, satuan:"Kg" },
+    { jenis:"Tlp", harga:4700, satuan:"Kg" },
+    { jenis:"Kepala leher", harga:7000, satuan:"Kg" },
+    { jenis:"leher", harga:6000, satuan:"Kg" },
+    { jenis:"Sayap", harga:26000, satuan:"Kg" },
+    { jenis:"ampela bersih", harga:15000, satuan:"Kg" },
+    { jenis:"jantung", harga:8000, satuan:"Kg" }
+  ];
+
+  function getMaster(){
+    const stored = localStorage.getItem(MASTER_KEY);
+    if(stored) return JSON.parse(stored);
+    saveMaster(defaultMaster);
+    return defaultMaster;
+  }
+  function saveMaster(data){ localStorage.setItem(MASTER_KEY, JSON.stringify(data)); }
+
+  function getData(){
+    try{ return JSON.parse(localStorage.getItem(DATA_KEY)) || []; }
+    catch(e){ return []; }
+  }
+  function saveData(data){ localStorage.setItem(DATA_KEY, JSON.stringify(data)); }
+
+  function formatRupiah(angka){ return "Rp " + Number(angka).toLocaleString("id-ID"); }
+  function formatTanggal(tgl){
+    if(!tgl) return "-";
+    const d = new Date(tgl + "T00:00:00");
+    return d.toLocaleDateString("id-ID", { day:"2-digit", month:"short", year:"numeric" });
+  }
+  function escapeHtml(str){
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  const tbodyMaster = document.getElementById("tbodyMaster");
+  const selectJenis = document.getElementById("jenisBarang");
+  const inputHarga = document.getElementById("hargaBarang");
+  const selectSatuan = document.getElementById("satuanBarang");
+
+  function renderMaster(){
+    const master = getMaster();
+    tbodyMaster.innerHTML = "";
+    master.forEach((item, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(item.jenis)}</td>
+        <td>${formatRupiah(item.harga)}</td>
+        <td>${escapeHtml(item.satuan)}</td>
+        <td><button class="btn-secondary btn-small" data-idx="${idx}" data-action="edit">Edit</button></td>
+      `;
+      tbodyMaster.appendChild(tr);
+    });
+
+    // refresh dropdown jenis barang di form transaksi, pertahankan pilihan jika masih ada
+    const currentVal = selectJenis.value;
+    selectJenis.innerHTML = '<option value="" disabled selected>Pilih jenis barang</option>';
+    master.forEach((item, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = item.jenis;
+      selectJenis.appendChild(opt);
+    });
+    if(currentVal !== "" && master[currentVal]){
+      selectJenis.value = currentVal;
+    }
+  }
+
+  selectJenis.addEventListener("change", function(){
+    const master = getMaster();
+    const item = master[this.value];
+    if(item){
+      inputHarga.value = item.harga;
+      selectSatuan.value = item.satuan;
+    }
+  });
+
+  // ---- MODAL EDIT MASTER ----
+  const modal = document.getElementById("modalEdit");
+  const editJenis = document.getElementById("editJenis");
+  const editHarga = document.getElementById("editHarga");
+  const editSatuan = document.getElementById("editSatuan");
+  let editingIdx = null;
+
+  tbodyMaster.addEventListener("click", function(e){
+    if(e.target.dataset.action === "edit"){
+      const idx = Number(e.target.dataset.idx);
+      const master = getMaster();
+      const item = master[idx];
+      editingIdx = idx;
+      editJenis.value = item.jenis;
+      editHarga.value = item.harga;
+      editSatuan.value = item.satuan;
+      modal.classList.add("open");
+    }
+  });
+
+  document.getElementById("btnCancelEdit").addEventListener("click", function(){
+    modal.classList.remove("open");
+    editingIdx = null;
+  });
+
+  document.getElementById("btnSaveEdit").addEventListener("click", function(){
+    if(editingIdx === null) return;
+    const jenis = editJenis.value.trim();
+    const harga = editHarga.value;
+    const satuan = editSatuan.value;
+
+    if(!jenis || harga === ""){
+      alert("Jenis barang dan harga wajib diisi.");
+      return;
+    }
+
+    const master = getMaster();
+    master[editingIdx] = { jenis, harga: Number(harga), satuan };
+    saveMaster(master);
+    renderMaster();
+    modal.classList.remove("open");
+    editingIdx = null;
+  });
+
+  modal.addEventListener("click", function(e){
+    if(e.target === modal){
+      modal.classList.remove("open");
+      editingIdx = null;
+    }
+  });
+
+  // ---- FORM TRANSAKSI ----
+  const form = document.getElementById("formBarang");
+  const tbodyData = document.getElementById("tbodyData");
+  const emptyState = document.getElementById("emptyState");
+
+  function renderData(){
+    const data = getData();
+    tbodyData.innerHTML = "";
+    if(data.length === 0){
+      emptyState.style.display = "block";
+    }else{
+      emptyState.style.display = "none";
+      data.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(item.jenis)}</td>
+          <td>${formatRupiah(item.harga)}</td>
+          <td>${escapeHtml(item.satuan)}</td>
+          <td>${formatTanggal(item.mulai)} &ndash; ${formatTanggal(item.selesai)}</td>
+          <td><button class="row-del" data-idx="${idx}">Hapus</button></td>
+        `;
+        tbodyData.appendChild(tr);
+      });
+    }
+  }
+
+  form.addEventListener("submit", function(e){
+    e.preventDefault();
+
+    const jenis = selectJenis.options[selectJenis.selectedIndex]
+      ? selectJenis.options[selectJenis.selectedIndex].text : "";
+    const harga = inputHarga.value;
+    const satuan = selectSatuan.value;
+    const mulai = document.getElementById("waktuMulai").value;
+    const selesai = document.getElementById("waktuSelesai").value;
+
+    if(!selectJenis.value || !harga || !satuan || !mulai || !selesai){
+      alert("Mohon lengkapi semua isian form.");
+      return;
+    }
+    if(new Date(selesai) < new Date(mulai)){
+      alert("Tanggal selesai tidak boleh sebelum tanggal mulai.");
+      return;
+    }
+
+    const data = getData();
+    data.push({ jenis, harga, satuan, mulai, selesai });
+    saveData(data);
+    renderData();
+    form.reset();
+  });
+
+  tbodyData.addEventListener("click", function(e){
+    if(e.target.classList.contains("row-del")){
+      const idx = Number(e.target.dataset.idx);
+      const data = getData();
+      data.splice(idx, 1);
+      saveData(data);
+      renderData();
+    }
+  });
+
+  document.getElementById("btnHapusSemua").addEventListener("click", function(){
+    if(confirm("Hapus semua data transaksi yang tersimpan?")){
+      saveData([]);
+      renderData();
+    }
+  });
+
+  document.getElementById("btnPrint").addEventListener("click", function(){
+    window.print();
+  });
+
+  document.getElementById("btnPdf").addEventListener("click", function(){
+    const data = getData();
+    if(data.length === 0){
+      alert("Belum ada data untuk di-export.");
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(14);
+    doc.text("Data Barang", 14, 16);
+    doc.setFontSize(10);
+    doc.text("Dicetak: " + new Date().toLocaleDateString("id-ID"), 14, 22);
+
+    const rows = data.map((item, idx) => [
+      idx + 1, item.jenis, formatRupiah(item.harga), item.satuan,
+      formatTanggal(item.mulai) + " - " + formatTanggal(item.selesai)
+    ]);
+
+    doc.autoTable({
+      startY: 28,
+      head: [["No", "Jenis Barang", "Harga", "Satuan", "Periode Waktu"]],
+      body: rows,
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [138, 90, 58] }
+    });
+    doc.save("data-barang.pdf");
+  });
+
+  renderMaster();
+  renderData();
+</script>
+</body>
+</html>
